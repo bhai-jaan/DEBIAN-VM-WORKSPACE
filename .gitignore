@@ -1,0 +1,78 @@
+# ============================================================
+# AKWI - GIT SECURITY AND EXCLUSION POLICY
+# ============================================================
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Credentials and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+id_rsa
+id_ed25519
+id_ecdsa
+id_dsa
+credentials
+credentials.json
+secrets/
+.vault_pass*
+vault-password*
+
+# Sensitive local resources
+/reports/
+/logs/
+/backups/
+/exports/
+/snapshots/
+/raw-audit/
+/local-state/
+
+# Host-specific configurations
+/inventory/host_vars/*
+!/inventory/host_vars/*.example.yml
+
+# Database backups
+*.sql
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+
+# Disk images and archives
+*.iso
+*.img
+*.qcow2
+*.vmdk
+*.tar
+*.tar.gz
+*.zip
+
+# Python development
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Ansible temporary resources
+*.retry
+.ansible/
+
+# Editor temporary resources
+*.swp
+*.swo
+*~
+.vscode/
+
+# Operating system temporary resources
+.DS_Store
+Thumbs.db
+
+# ============================================================
+# END OF SECURITY POLICY
+# ============================================================

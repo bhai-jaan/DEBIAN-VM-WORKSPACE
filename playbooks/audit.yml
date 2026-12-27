@@ -1,0 +1,156 @@
+---
+# ============================================================
+# AKWI - WORKSTATION DISCOVERY ENGINE
+# Version : 0.2.0
+# Mode    : Read-only system discovery
+# Output  : JSON, YAML and TXT
+# ============================================================
+
+- name: AKWI Workstation Infrastructure Discovery
+  hosts: localhost
+  gather_facts: true
+  become: false
+
+  vars:
+    report_dir: "{{ playbook_dir }}/../reports"
+
+  tasks:
+
+    # ========================================================
+    # 01. COLLECT PACKAGE AND SERVICE FACTS
+    # ========================================================
+
+    - name: Collect installed packages
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Collect system services
+      ansible.builtin.service_facts:
+
+    # ========================================================
+    # 02. PREPARE STRUCTURED INVENTORY
+    # ========================================================
+
+    - name: Build workstation inventory
+      ansible.builtin.set_fact:
+        akwi_inventory:
+
+          metadata:
+            project: AKWI
+            version: "0.2.0"
+            generated_at: "{{ ansible_facts['date_time']['iso8601'] }}"
+
+          operating_system:
+            distribution: "{{ ansible_facts['distribution'] }}"
+            version: "{{ ansible_facts['distribution_version'] }}"
+            family: "{{ ansible_facts['os_family'] }}"
+            architecture: "{{ ansible_facts['architecture'] }}"
+            kernel: "{{ ansible_facts['kernel'] }}"
+
+          hardware:
+            logical_cpus: "{{ ansible_facts['processor_vcpus'] }}"
+            memory_mb: "{{ ansible_facts['memtotal_mb'] }}"
+            swap_mb: "{{ ansible_facts['swaptotal_mb'] }}"
+
+          software:
+            package_count: "{{ ansible_facts['packages'] | length }}"
+            packages: "{{ ansible_facts['packages'] }}"
+
+          services:
+            service_count: "{{ ansible_facts['services'] | length }}"
+            discovered_services: "{{ ansible_facts['services'] }}"
+
+    # ========================================================
+    # 03. PREPARE SECURE REPORT DIRECTORY
+    # ========================================================
+
+    - name: Ensure private report directory exists
+      ansible.builtin.file:
+        path: "{{ report_dir }}"
+        state: directory
+        mode: "0700"
+
+    # ========================================================
+    # 04. GENERATE JSON REPORT
+    # ========================================================
+
+    - name: Export JSON workstation inventory
+      ansible.builtin.copy:
+        content: "{{ akwi_inventory | to_nice_json }}"
+        dest: "{{ report_dir }}/system-inventory.json"
+        mode: "0600"
+      diff: false
+
+    # ========================================================
+    # 05. GENERATE YAML REPORT
+    # ========================================================
+
+    - name: Export YAML workstation inventory
+      ansible.builtin.copy:
+        content: "{{ akwi_inventory | to_nice_yaml }}"
+        dest: "{{ report_dir }}/system-inventory.yml"
+        mode: "0600"
+      diff: false
+
+    # ========================================================
+    # 06. GENERATE HUMAN-READABLE REPORT
+    # ========================================================
+
+    - name: Export workstation summary
+      ansible.builtin.copy:
+        dest: "{{ report_dir }}/system-audit.txt"
+        mode: "0600"
+        content: |
+          ====================================================
+                 AKWI WORKSTATION DISCOVERY REPORT
+          ====================================================
+
+          Generated: {{ ansible_facts['date_time']['iso8601'] }}
+
+          ===== 01. OPERATING SYSTEM =====
+
+          Distribution : {{ ansible_facts['distribution'] }}
+          Version      : {{ ansible_facts['distribution_version'] }}
+          OS Family    : {{ ansible_facts['os_family'] }}
+          Architecture : {{ ansible_facts['architecture'] }}
+          Kernel       : {{ ansible_facts['kernel'] }}
+
+          ===== 02. HARDWARE RESOURCES =====
+
+          Logical CPUs : {{ ansible_facts['processor_vcpus'] }}
+          Memory (MB)  : {{ ansible_facts['memtotal_mb'] }}
+          Swap (MB)    : {{ ansible_facts['swaptotal_mb'] }}
+
+          ===== 03. SOFTWARE INVENTORY =====
+
+          Installed Packages : {{ ansible_facts['packages'] | length }}
+
+          ===== 04. SERVICE INVENTORY =====
+
+          Discovered Services : {{ ansible_facts['services'] | length }}
+
+          ===== 05. GENERATED REPORTS =====
+
+          system-inventory.json
+          system-inventory.yml
+          system-audit.txt
+
+          ====================================================
+                       DISCOVERY COMPLETE
+          ====================================================
+      diff: false
+
+    # ========================================================
+    # 07. DISPLAY EXECUTION SUMMARY
+    # ========================================================
+
+    - name: Display discovery completion
+      ansible.builtin.debug:
+        msg:
+          - "AKWI discovery completed successfully."
+          - "Reports generated in {{ report_dir }}"
+          - "JSON, YAML and TXT exports available."
+
+# ============================================================
+# END OF PLAYBOOK
+# ============================================================
