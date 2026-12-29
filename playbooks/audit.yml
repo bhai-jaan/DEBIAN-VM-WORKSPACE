@@ -1,156 +1,386 @@
 ---
-# ============================================================
-# AKWI - WORKSTATION DISCOVERY ENGINE
-# Version : 0.2.0
-# Mode    : Read-only system discovery
-# Output  : JSON, YAML and TXT
-# ============================================================
-
-- name: AKWI Workstation Infrastructure Discovery
+# AKWI v0.3.0 — localhost-only Ansible audit integration.
+# The validated scripts/audit.sh remains the single orchestration engine.
+- name: AKWI centralized workstation audit
   hosts: localhost
-  gather_facts: true
+  connection: local
+  gather_facts: false
   become: false
+  any_errors_fatal: true
 
   vars:
-    report_dir: "{{ playbook_dir }}/../reports"
+    akwi_audit_mode: existing
+    akwi_audit_timeout: 180
+    akwi_audit_strict: false
+    akwi_audit_plan_only: false
 
   tasks:
+    - name: Validate local execution and audit options
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'localhost'
+          - ansible_play_hosts_all == ['localhost']
+          - (ansible_connection | default('local')) == 'local'
+          - not (ansible_become | default(false) | bool)
+          - akwi_audit_mode in ['existing', 'refresh']
+          - (akwi_audit_timeout | string) is match('^[0-9]{1,3}$')
+          - (akwi_audit_timeout | int) >= 1
+          - (akwi_audit_timeout | int) <= 900
+          - (akwi_audit_strict | string | lower) in ['true', 'false']
+          - (akwi_audit_plan_only | string | lower) in ['true', 'false']
+        fail_msg: >-
+          Local-only audit requires localhost, no privilege escalation,
+          mode existing or refresh, timeout 1-900, and boolean flags.
+        quiet: true
+      tags: [always]
 
-    # ========================================================
-    # 01. COLLECT PACKAGE AND SERVICE FACTS
-    # ========================================================
-
-    - name: Collect installed packages
-      ansible.builtin.package_facts:
-        manager: auto
-
-    - name: Collect system services
-      ansible.builtin.service_facts:
-
-    # ========================================================
-    # 02. PREPARE STRUCTURED INVENTORY
-    # ========================================================
-
-    - name: Build workstation inventory
+    - name: Resolve the project directory from this playbook
       ansible.builtin.set_fact:
-        akwi_inventory:
+        _akwi_root: "{{ playbook_dir | dirname | realpath }}"
+      changed_when: false
 
-          metadata:
-            project: AKWI
-            version: "0.2.0"
-            generated_at: "{{ ansible_facts['date_time']['iso8601'] }}"
+    - name: Inspect the audit controller
+      ansible.builtin.stat:
+        path: "{{ _akwi_root }}/scripts/audit.sh"
+        follow: false
+        get_checksum: false
+        get_mime: false
+        get_attributes: false
+      register: _akwi_script
 
-          operating_system:
-            distribution: "{{ ansible_facts['distribution'] }}"
-            version: "{{ ansible_facts['distribution_version'] }}"
-            family: "{{ ansible_facts['os_family'] }}"
-            architecture: "{{ ansible_facts['architecture'] }}"
-            kernel: "{{ ansible_facts['kernel'] }}"
+    - name: Require the installed executable audit controller
+      ansible.builtin.assert:
+        that:
+          - _akwi_script.stat.exists | default(false)
+          - _akwi_script.stat.isreg | default(false)
+          - not (_akwi_script.stat.islnk | default(false))
+          - _akwi_script.stat.executable | default(false)
+          - (_akwi_script.stat.size | default(0) | int) > 0
+        fail_msg: Install and validate scripts/audit.sh before running the playbook.
+        quiet: true
 
-          hardware:
-            logical_cpus: "{{ ansible_facts['processor_vcpus'] }}"
-            memory_mb: "{{ ansible_facts['memtotal_mb'] }}"
-            swap_mb: "{{ ansible_facts['swaptotal_mb'] }}"
+    - name: Construct an explicit argument list
+      ansible.builtin.set_fact:
+        _akwi_args: >-
+          {{
+            [_akwi_root + '/scripts/audit.sh']
+            + (['--existing'] if akwi_audit_mode == 'existing' else [])
+            + ['--timeout', (akwi_audit_timeout | int | string)]
+            + (['--strict'] if akwi_audit_strict | bool else [])
+          }}
+      changed_when: false
 
-          software:
-            package_count: "{{ ansible_facts['packages'] | length }}"
-            packages: "{{ ansible_facts['packages'] }}"
-
-          services:
-            service_count: "{{ ansible_facts['services'] | length }}"
-            discovered_services: "{{ ansible_facts['services'] }}"
-
-    # ========================================================
-    # 03. PREPARE SECURE REPORT DIRECTORY
-    # ========================================================
-
-    - name: Ensure private report directory exists
-      ansible.builtin.file:
-        path: "{{ report_dir }}"
-        state: directory
-        mode: "0700"
-
-    # ========================================================
-    # 04. GENERATE JSON REPORT
-    # ========================================================
-
-    - name: Export JSON workstation inventory
-      ansible.builtin.copy:
-        content: "{{ akwi_inventory | to_nice_json }}"
-        dest: "{{ report_dir }}/system-inventory.json"
-        mode: "0600"
-      diff: false
-
-    # ========================================================
-    # 05. GENERATE YAML REPORT
-    # ========================================================
-
-    - name: Export YAML workstation inventory
-      ansible.builtin.copy:
-        content: "{{ akwi_inventory | to_nice_yaml }}"
-        dest: "{{ report_dir }}/system-inventory.yml"
-        mode: "0600"
-      diff: false
-
-    # ========================================================
-    # 06. GENERATE HUMAN-READABLE REPORT
-    # ========================================================
-
-    - name: Export workstation summary
-      ansible.builtin.copy:
-        dest: "{{ report_dir }}/system-audit.txt"
-        mode: "0600"
-        content: |
-          ====================================================
-                 AKWI WORKSTATION DISCOVERY REPORT
-          ====================================================
-
-          Generated: {{ ansible_facts['date_time']['iso8601'] }}
-
-          ===== 01. OPERATING SYSTEM =====
-
-          Distribution : {{ ansible_facts['distribution'] }}
-          Version      : {{ ansible_facts['distribution_version'] }}
-          OS Family    : {{ ansible_facts['os_family'] }}
-          Architecture : {{ ansible_facts['architecture'] }}
-          Kernel       : {{ ansible_facts['kernel'] }}
-
-          ===== 02. HARDWARE RESOURCES =====
-
-          Logical CPUs : {{ ansible_facts['processor_vcpus'] }}
-          Memory (MB)  : {{ ansible_facts['memtotal_mb'] }}
-          Swap (MB)    : {{ ansible_facts['swaptotal_mb'] }}
-
-          ===== 03. SOFTWARE INVENTORY =====
-
-          Installed Packages : {{ ansible_facts['packages'] | length }}
-
-          ===== 04. SERVICE INVENTORY =====
-
-          Discovered Services : {{ ansible_facts['services'] | length }}
-
-          ===== 05. GENERATED REPORTS =====
-
-          system-inventory.json
-          system-inventory.yml
-          system-audit.txt
-
-          ====================================================
-                       DISCOVERY COMPLETE
-          ====================================================
-      diff: false
-
-    # ========================================================
-    # 07. DISPLAY EXECUTION SUMMARY
-    # ========================================================
-
-    - name: Display discovery completion
+    - name: Show the audit plan
       ansible.builtin.debug:
         msg:
-          - "AKWI discovery completed successfully."
-          - "Reports generated in {{ report_dir }}"
-          - "JSON, YAML and TXT exports available."
+          mode: "{{ akwi_audit_mode }}"
+          timeout_per_script_seconds: "{{ akwi_audit_timeout | int }}"
+          strict: "{{ akwi_audit_strict | bool }}"
+          plan_only: "{{ ansible_check_mode or (akwi_audit_plan_only | bool) }}"
+          action: >-
+            {{ 'Verification and sanitization only' if akwi_audit_mode == 'existing'
+               else 'Sequential read-only discovery refresh, registry and sanitization' }}
 
-# ============================================================
-# END OF PLAYBOOK
-# ============================================================
+    - name: Run and independently verify the private audit snapshot
+      when:
+        - not ansible_check_mode
+        - not (akwi_audit_plan_only | bool)
+      block:
+        - name: Execute the centralized audit controller without a shell
+          ansible.builtin.command:
+            argv: "{{ _akwi_args }}"
+            expand_argument_vars: false
+            chdir: "{{ _akwi_root }}"
+          register: _akwi_run
+          # Audit creates reports, even for some failed runs.
+          changed_when: true
+          failed_when: false
+          no_log: true
+
+        - name: Require successful controller execution or strict review exit
+          ansible.builtin.assert:
+            that:
+              - _akwi_run.rc is defined
+              - (_akwi_run.rc | int) == 0 or
+                ((_akwi_run.rc | int) == 2 and (akwi_audit_strict | bool))
+            fail_msg: >-
+              Audit controller did not complete. Inspect the private
+              reports/audit directory locally; do not share raw logs.
+            quiet: true
+
+        - name: Identify the exact snapshot emitted by this invocation
+          ansible.builtin.set_fact:
+            _akwi_snapshot_lines: >-
+              {{ _akwi_run.stdout | regex_findall('(?m)^Audit snapshot: (.+)$') }}
+          no_log: true
+          changed_when: false
+
+        - name: Require exactly one finalized snapshot path
+          ansible.builtin.assert:
+            that:
+              - (_akwi_snapshot_lines | length) == 1
+            fail_msg: Controller did not emit exactly one audit snapshot.
+            quiet: true
+
+        - name: Verify snapshot identity, checksums, privacy and result
+          ansible.builtin.command:
+            argv:
+              - python3
+              - -I
+              - -S
+              - -c
+              - |
+                # AKWI independent snapshot verifier (standard library only).
+                import hashlib
+                import json
+                import math
+                import os
+                from pathlib import Path
+                import re
+                import stat
+                import sys
+
+                MODULES = (
+                    "os", "hardware", "storage", "network", "application",
+                    "database", "package", "service", "user", "development",
+                    "registry",
+                )
+                STAGES = MODULES + ("sanitize",)
+                LIMIT = 64 * 1024 * 1024
+
+                def require(condition):
+                    if not condition:
+                        raise ValueError("snapshot verification failed")
+
+                def directory(path):
+                    info = path.lstat()
+                    require(stat.S_ISDIR(info.st_mode))
+                    require(info.st_uid == os.geteuid())
+                    require(stat.S_IMODE(info.st_mode) == 0o700)
+
+                def stamp(info):
+                    return (info.st_dev, info.st_ino, info.st_size,
+                            info.st_mtime_ns, info.st_ctime_ns, info.st_mode,
+                            info.st_uid, info.st_nlink)
+
+                def read(path, limit, keep=False):
+                    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW |
+                                 os.O_NONBLOCK | os.O_CLOEXEC)
+                    try:
+                        info = os.fstat(fd)
+                        require(stat.S_ISREG(info.st_mode))
+                        require(info.st_uid == os.geteuid())
+                        require(stat.S_IMODE(info.st_mode) == 0o600)
+                        require(info.st_nlink == 1 and info.st_size <= limit)
+                        digest = hashlib.sha256()
+                        total = 0
+                        chunks = []
+                        while True:
+                            block = os.read(fd, 65536)
+                            if not block:
+                                break
+                            total += len(block)
+                            require(total <= limit)
+                            digest.update(block)
+                            if keep:
+                                chunks.append(block)
+                        require(stamp(info) == stamp(os.fstat(fd)) ==
+                                stamp(path.lstat()) and total == info.st_size)
+                        return b"".join(chunks), digest.hexdigest()
+                    finally:
+                        os.close(fd)
+
+                def manifest(raw, expected):
+                    entries = {}
+                    for line in raw.decode("ascii").splitlines():
+                        match = re.fullmatch(
+                            r"([0-9a-fA-F]{64}) [ *]([a-zA-Z0-9_./-]+)", line
+                        )
+                        require(match is not None)
+                        digest, name = match.groups()
+                        require(name in expected and name not in entries)
+                        entries[name] = digest.lower()
+                    require(set(entries) == expected)
+                    return entries
+
+                def unique(pairs):
+                    result = {}
+                    for key, value in pairs:
+                        require(key not in result)
+                        result[key] = value
+                    return result
+
+                def reject_constant(_value):
+                    raise ValueError("nonfinite value")
+
+                def finite(value):
+                    number = float(value)
+                    require(math.isfinite(number))
+                    return number
+
+                def document(raw):
+                    result = json.loads(
+                        raw.decode("utf-8"), object_pairs_hook=unique,
+                        parse_constant=reject_constant, parse_float=finite
+                    )
+                    require(type(result) is dict)
+                    return result
+
+                def count(value, upper=None):
+                    require(type(value) is int and value >= 0)
+                    require(upper is None or value <= upper)
+                    return value
+
+                def main():
+                    root, path = Path(sys.argv[1]), Path(sys.argv[2])
+                    mode, rc, strict = sys.argv[3], int(sys.argv[4]), sys.argv[5]
+                    require(mode in ("existing", "refresh"))
+                    require(strict in ("true", "false"))
+                    require(strict == "true" or rc == 0)
+                    base = root / "reports" / "audit"
+                    require(path.parent == base and path.is_absolute())
+                    require(re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}",
+                                         path.name) is not None)
+                    for folder in (root / "reports", base, path,
+                                   path / "logs", path / "sanitized"):
+                        directory(folder)
+                    logs = STAGES if mode == "refresh" else ("sanitize",)
+                    expected_logs = {m + ".log" for m in logs}
+                    expected = {"audit.json", "audit.txt",
+                                "sanitized/sanitized.json", "sanitized/sanitized.txt",
+                                "sanitized/SHA256SUMS"}
+                    expected.update("logs/" + name for name in expected_logs)
+                    require({p.name for p in path.iterdir()} ==
+                            {"audit.json", "audit.txt", "SHA256SUMS", "logs", "sanitized"})
+                    require({p.name for p in (path / "logs").iterdir()} == expected_logs)
+                    require({p.name for p in (path / "sanitized").iterdir()} ==
+                            {"sanitized.json", "sanitized.txt", "SHA256SUMS"})
+                    raw, _ = read(path / "SHA256SUMS", 16384, True)
+                    entries = manifest(raw, expected)
+                    content = {}
+                    for name, digest in entries.items():
+                        payload, actual = read(
+                            path / name, LIMIT, name.endswith(".json") or
+                            name == "sanitized/SHA256SUMS"
+                        )
+                        require(digest == actual)
+                        if payload:
+                            content[name] = payload
+                    nested = manifest(content["sanitized/SHA256SUMS"],
+                                      {"sanitized.json", "sanitized.txt"})
+                    for name, digest in nested.items():
+                        require(entries["sanitized/" + name] == digest)
+
+                    audit = document(content["audit.json"])
+                    sanitized = document(content["sanitized/sanitized.json"])
+                    meta, summary = audit["metadata"], audit["summary"]
+                    require(meta["module"] == "audit" and meta["version"] == "0.3.0")
+                    require(type(meta["schema_version"]) is int and meta["schema_version"] == 1)
+                    require(meta["mode"] == mode and meta["run_id"] == path.name)
+                    require(meta["publication_approved"] is False)
+                    require(summary["status"] in ("completed", "completed_with_review"))
+                    require(summary["failed_stage"] is None and summary["failure_reason"] is None)
+                    require(count(summary["expected_inputs"]) == len(MODULES))
+                    require(count(summary["verified_inputs"]) == len(MODULES))
+                    require(type(summary["sanitized_snapshot"]) is str and
+                            re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}",
+                                         summary["sanitized_snapshot"]) is not None)
+                    stages = audit["stages"]
+                    require(type(stages) is dict and set(stages) == set(STAGES))
+                    for stage, row in stages.items():
+                        expected_status = ("existing_verified" if mode == "existing"
+                                           and stage != "sanitize" else "completed")
+                        require(row["status"] == expected_status)
+                        require(row["integrity_verified"] is True)
+                        if expected_status == "completed":
+                            require(type(row["exit_code"]) is int and row["exit_code"] == 0)
+
+                    smeta, ssummary = sanitized["metadata"], sanitized["summary"]
+                    require(smeta["module"] == "sanitize" and smeta["version"] == "0.3.0")
+                    require(type(smeta["schema_version"]) is int and smeta["schema_version"] == 1)
+                    require(smeta["profile"] == "aggregate-only")
+                    require(smeta["publication_approved"] is False)
+                    require(count(ssummary["selected_modules"]) == len(MODULES))
+                    require(count(ssummary["verified_modules"]) == len(MODULES))
+                    require(count(ssummary["unselected_modules"]) == 0)
+                    require(ssummary["modules"] == list(MODULES))
+                    require(set(sanitized["reports"]) == set(MODULES))
+                    partial, unknown = [], []
+                    for module in MODULES:
+                        row = sanitized["reports"][module]
+                        require(row["checksum_verified"] is True)
+                        flag = row["partial_collection"]
+                        require(flag is None or type(flag) is bool)
+                        if flag is True:
+                            partial.append(module)
+                        elif flag is None:
+                            unknown.append(module)
+                    require(count(ssummary["partial_modules"], len(MODULES)) == len(partial))
+                    require(count(ssummary["unknown_completeness_modules"], len(MODULES)) == len(unknown))
+                    metrics = sanitized["reports"]["registry"]["summary_metrics"]
+                    registry_review = metrics["input_review_required"]
+                    require(type(registry_review) is bool)
+                    source_review = count(metrics["source_review_required"])
+                    review = summary["review"]
+                    require(review["partial_modules"] == partial)
+                    require(review["unknown_completeness_modules"] == unknown)
+                    require(review["registry_input_review_required"] is registry_review)
+                    require(count(review["registry_source_review_required"]) == source_review)
+                    needs_review = bool(partial or unknown or registry_review or source_review)
+                    require(summary["status"] == (
+                        "completed_with_review" if needs_review else "completed"))
+                    require(rc == (2 if strict == "true" and needs_review else 0))
+
+                    # Only fixed fields and validated aggregate values reach Ansible.
+                    print(json.dumps({
+                        "run_id": path.name,
+                        "mode": mode,
+                        "status": summary["status"],
+                        "verified_inputs": len(MODULES),
+                        "verified_stages": len(STAGES),
+                        "verified_files": len(entries),
+                        "partial_modules": partial,
+                        "unknown_completeness_modules": unknown,
+                        "registry_input_review_required": registry_review,
+                        "registry_source_review_required": source_review,
+                    }))
+
+                try:
+                    main()
+                except (OSError, ValueError, KeyError, TypeError, IndexError,
+                        AttributeError, RecursionError):
+                    print("Audit snapshot failed independent verification.", file=sys.stderr)
+                    sys.exit(1)
+              - "{{ _akwi_root }}"
+              - "{{ _akwi_snapshot_lines[0] }}"
+              - "{{ akwi_audit_mode }}"
+              - "{{ _akwi_run.rc | int | string }}"
+              - "{{ akwi_audit_strict | bool | string | lower }}"
+            expand_argument_vars: false
+            chdir: "{{ _akwi_root }}"
+          register: _akwi_verification
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Require independent snapshot verification
+          ansible.builtin.assert:
+            that:
+              - (_akwi_verification.rc | default(1) | int) == 0
+            fail_msg: >-
+              Audit snapshot integrity or consistency verification failed.
+              Inspect the finalized local snapshot without publishing its logs.
+            quiet: true
+
+        - name: Report only verified aggregate audit results
+          ansible.builtin.debug:
+            msg: "{{ _akwi_verification.stdout | from_json }}"
+
+        - name: Enforce optional strict review policy
+          ansible.builtin.assert:
+            that:
+              - (_akwi_run.rc | int) == 0
+            fail_msg: >-
+              Audit reports verified successfully, but strict mode requires
+              review of incomplete inventories or registry findings.
+            quiet: true
