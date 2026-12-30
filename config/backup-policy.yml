@@ -1,0 +1,53 @@
+---
+# AKWI v0.3.0 — Backup planning policy (no execution authorization).
+# Commit this safe template. Keep host-specific overrides outside Git.
+schema_version: 1
+policy_version: "0.3.0"
+backup_execution_enabled: false
+
+inventory:
+  max_age_hours: 24
+  max_application_database_skew_minutes: 60
+  require_complete_application_database: true
+
+destination:
+  # Use --destination /absolute/mounted/private/directory for a metadata-only check.
+  # A local private override can set path for repeat assessments.
+  path: null
+  require_distinct_filesystem: true
+  # Set true only after manually verifying independent physical/remote storage.
+  # Different st_dev values alone do not prove independent storage.
+  independent_storage_confirmed: false
+  minimum_free_gib: 10
+  reserved_free_gib: 5
+  encryption_required: true
+  repository_backend: restic
+
+# Explicit approval by stable observed registry ID AND exact source path.
+# Empty by design. Never automatically approve newly discovered projects.
+# Example shape (not an approval):
+# - id: compose-00000000000000000000
+#   source_path: /absolute/observed/project
+#   estimated_backup_bytes: 1073741824
+approved_projects: []
+
+applications:
+  supported_kind: compose
+  require_observed_source_match: true
+  allow_live_filesystem_copy: false
+
+databases:
+  supported_logical_engines: [mysql, mariadb, postgresql]
+  require_persistent_storage_evidence: true
+  require_healthy_observation: true
+  allow_live_database_directory_copy: false
+  require_engine_consistent_dump: true
+  require_separate_restore_test: true
+  native_and_sqlite_manual_review: true
+
+# Intent only; preflight does not schedule, initialize, prune or expire backups.
+retention:
+  daily: 7
+  weekly: 4
+  monthly: 6
+  automatic_prune_enabled: false

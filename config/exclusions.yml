@@ -1,0 +1,83 @@
+---
+# AKWI v0.3.0 — Source archive exclusion policy.
+# Basename glob rules, case-insensitive, no negation or shell expansion.
+# Directory rules apply to ANY directory component below an approved source.
+# File rules apply to the final basename. These are not raw restic arguments.
+schema_version: 1
+policy_version: "0.3.0"
+source_archive:
+  follow_symlinks: false
+  allow_special_files: false
+  allow_hardlinked_files: false
+  allow_cross_filesystem: false
+  scan_file_contents_for_secrets: false
+  excluded_directory_basenames:
+    - .git
+    - .ssh
+    - .gnupg
+    - .aws
+    - .kube
+    - .docker
+    - secrets
+    - credentials
+    - node_modules
+    - .venv
+    - venv
+    - __pycache__
+    - .cache
+    - .pytest_cache
+    - .mypy_cache
+    - build
+    - dist
+    - target
+    - reports
+    - logs
+    - backups
+    - database_backups
+    - exports
+    - mysql_data
+    - postgres_data
+    - mariadb_data
+  excluded_file_basenames:
+    - .env
+    - ".env.*"
+    - "*.pem"
+    - "*.key"
+    - "*.p12"
+    - "*.pfx"
+    - "*.kdbx"
+    - "*.jks"
+    - "*.keystore"
+    - id_rsa
+    - id_ed25519
+    - id_ecdsa
+    - id_dsa
+    - authorized_keys
+    - known_hosts
+    - credentials
+    - "credentials.*"
+    - "secrets.*"
+    - "*.secret"
+    - ".vault_pass*"
+    - "vault-password*"
+    - .npmrc
+    - .pypirc
+    - .netrc
+    - "*.sql"
+    - "*.sql.gz"
+    - "*.dump"
+    - "*.dump.gz"
+    - "*.sqlite"
+    - "*.sqlite3"
+    - "*.sqlite-*"
+    - "*.sqlite3-*"
+    - "*.db"
+    - "*.db-*"
+    - "*.log"
+    - "*.pyc"
+    - "*.swp"
+    - "*.tmp"
+# Preserve dependency manifests, lockfiles and build definitions unless an
+# exclusion explicitly applies. Source-only backups are not complete recovery.
+# Credentials and excluded data need separate approved encrypted recovery.
+# Filename rules do not prove that the remaining source is secret-free.
