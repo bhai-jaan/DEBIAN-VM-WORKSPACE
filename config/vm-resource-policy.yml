@@ -1,0 +1,34 @@
+---
+# AKWI v0.3.0 — first VM planning policy, not an execution authorization.
+# All memory/storage quantities use binary MiB or GiB, not decimal GB.
+schema_version: 1
+policy_id: akwi-first-vm
+mode: advisory_only
+provisioning_authorized: false
+
+guest:
+  count: 1
+  vcpus: 2
+  ram_mib: 4096
+  virtual_disk_gib: 30
+
+host_reserve:
+  logical_cpus: 4
+  ram_mib: 4096
+  storage_gib: 50
+
+overhead:
+  ram_mib: 1024
+  storage_gib: 5
+
+limits:
+  max_guest_cpu_percent: 25
+  max_normalized_load_percent: 70
+  runtime_disk_budget_gib: 120
+  max_report_age_minutes: 1440
+  max_report_skew_minutes: 1440
+
+# The RAM check uses MemAvailable, never MemFree + swap.
+# Disk assessment charges the full virtual capacity plus overhead and reserve.
+# The runtime disk budget is an advisory ceiling, not reserved disk space.
+# A resource check cannot supersede network, storage, KVM or backup review.
