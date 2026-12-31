@@ -1,0 +1,34 @@
+---
+# AKWI v0.3.0 — SSH readiness assessment only.
+schema_version: 1
+policy_id: akwi-ssh-security
+mode: metadata_only
+remote_access_authorized: false
+network_probes_authorized: false
+configuration_changes_authorized: false
+require_nonroot_account: true
+
+client_expectations:
+  strict_host_key_checking: "yes"
+  pubkey_authentication: "yes"
+  password_authentication: "no"
+  keyboard_interactive_authentication: "no"
+  forward_agent: "no"
+
+server_expectations:
+  permit_root_login: "no"
+  pubkey_authentication: "yes"
+  password_authentication: "no"
+  keyboard_interactive_authentication: "no"
+  permit_empty_passwords: "no"
+  allow_agent_forwarding: "no"
+
+limits:
+  local_ssh_port: 22
+  max_config_bytes: 262144
+  max_discovery_age_minutes: 1440
+
+# These expectations are advisory, not effective OpenSSH settings.
+# Includes, Host/Match sections, defaults, overrides and remote hosts
+# are not evaluated. No SSH command, key read, key generation or login.
+# No package installation, firewall change or service activation.
