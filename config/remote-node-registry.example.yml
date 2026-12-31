@@ -1,0 +1,27 @@
+---
+# AKWI v0.3.0 — sanitized public example, NOT a live node registry.
+# The live registry is local only: ~/.config/akwi/remote-nodes.yml
+# Its directory must be mode 700 and the registry file mode 600.
+# Never put actual IP addresses, usernames, credentials or keys in Git.
+schema_version: 1
+nodes: []
+
+# Future single-node candidate example (illustrative values only):
+# schema_version: 1
+# nodes:
+#   - id: node-b
+#     address: 192.168.1.200
+#     ssh_port: 22
+#     ssh_user: operator
+#     os_hint: ubuntu
+#     role: development
+#     enabled: false
+#     ownership_confirmed: false
+#
+# os_hint: kali, debian, ubuntu, unknown
+# role: controller, development, application, backup, virtualization, client
+# Addresses must be literal RFC1918 IPv4 addresses.
+# A new node is disabled until ownership is explicitly declared and
+# the operator separately enables the metadata record.
+# Registration does not verify ownership, connectivity, identity,
+# authentication, access permissions, or grant remote access.
