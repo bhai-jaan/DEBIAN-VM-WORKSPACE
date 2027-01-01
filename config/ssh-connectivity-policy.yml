@@ -1,0 +1,29 @@
+---
+# AKWI v0.3.0 — future SSH connectivity planning; no remote execution.
+schema_version: 1
+policy_id: akwi-ssh-connectivity
+mode: metadata_only
+remote_access_authorized: false
+network_probes_authorized: false
+remote_commands_authorized: false
+configuration_changes_authorized: false
+
+requirements:
+  registered_node: true
+  enabled_node: true
+  ownership_declaration: true
+  private_ipv4: true
+  nonroot_account: true
+  per_node_operator_authorization: true
+  independently_verified_host_key: true
+  verified_effective_ssh_configuration: true
+  noninteractive_key_authentication: true
+
+limits:
+  max_report_age_minutes: 1440
+  max_future_connection_seconds: 5
+  max_future_parallel_connections: 1
+
+# The future connection limits are advisory and are not executed.
+# This module does not implement authorization grants or actual connections.
+# Real node addresses, usernames, keys and credentials must stay private.
