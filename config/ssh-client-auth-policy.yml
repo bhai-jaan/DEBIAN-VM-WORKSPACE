@@ -1,0 +1,35 @@
+---
+# AKWI v0.3.0 — offline client identity association, not authentication.
+schema_version: 1
+policy_id: akwi-ssh-client-auth
+mode: offline_identity_metadata_only
+remote_access_authorized: false
+execution_authorized: false
+network_probes_authorized: false
+configuration_changes_authorized: false
+authentication_attempts_authorized: false
+key_generation_authorized: false
+
+requirements:
+  explicit_node_selection: true
+  registered_enabled_node: true
+  ownership_declaration: true
+  nonroot_account: true
+  private_identity_metadata_safe: true
+  expected_public_fingerprint: true
+  explicit_apply: true
+  revoke_before_reassociation: true
+
+algorithm: ssh-ed25519
+fingerprint_format: SHA256
+limits:
+  max_records: 64
+  max_record_age_days: 90
+  max_public_key_bytes: 4096
+
+# Dedicated identity candidate: ~/.ssh/akwi-NODE_ID (400 or 600)
+# Public counterpart: ~/.ssh/akwi-NODE_ID.pub (600 or 644)
+# Expected fingerprint: ~/.config/akwi/client-auth-inputs/NODE_ID.fingerprint (600)
+# Private identity contents are never opened. Public/private correspondence,
+# passphrase protection, key possession and remote acceptance are NOT verified.
+# Association records are metadata hints, never remote-access grants.
