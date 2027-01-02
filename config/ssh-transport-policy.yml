@@ -1,0 +1,31 @@
+---
+# AKWI v0.3.0 — offline SSH transport readiness, never an execution grant.
+schema_version: 1
+policy_id: akwi-ssh-transport
+mode: offline_transport_preflight
+execution_authorized: false
+remote_access_authorized: false
+network_probes_authorized: false
+configuration_changes_authorized: false
+requirements:
+  explicit_node_selection: true
+  registered_enabled_node: true
+  ownership_declaration: true
+  current_verified_report_chain: true
+  current_local_intent: true
+  current_host_pin: true
+  current_client_identity_metadata: true
+  independently_verified_live_host_identity: true
+  verified_effective_ssh_configuration: true
+  verified_key_authentication: true
+  verified_endpoint_binding: true
+operation:
+  id: verify-session
+  remote_command: "true"
+limits:
+  max_report_age_minutes: 1440
+  future_connection_timeout_seconds: 5
+  future_total_timeout_seconds: 15
+  future_max_parallel_connections: 1
+# All transport specifications are advisory: no SSH process is implemented.
+# Private registry, ledgers and reports must never be committed.
