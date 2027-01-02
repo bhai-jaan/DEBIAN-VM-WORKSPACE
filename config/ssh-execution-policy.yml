@@ -1,0 +1,36 @@
+---
+# AKWI v0.3.0 — execution planning and fail-closed request auditing.
+schema_version: 1
+policy_id: akwi-ssh-execution
+mode: planning_only
+execution_authorized: false
+remote_access_authorized: false
+network_probes_authorized: false
+configuration_changes_authorized: false
+
+requirements:
+  explicit_node_selection: true
+  registered_enabled_node: true
+  ownership_declaration: true
+  private_ipv4: true
+  nonroot_account: true
+  per_node_operator_authorization: true
+  independently_verified_host_key: true
+  verified_effective_ssh_configuration: true
+  noninteractive_key_authentication: true
+  verified_endpoint_binding: true
+
+operation:
+  id: verify-session
+  remote_command: "true"
+
+limits:
+  max_report_age_minutes: 1440
+  future_connection_timeout_seconds: 5
+  future_total_timeout_seconds: 15
+  future_max_parallel_connections: 1
+
+# The fixed command and time limits are future execution specifications.
+# No transport is implemented in this release; --execute audits a refusal.
+# Current preflight reports cannot authorize a remote session.
+# No real host addresses, key material or grants may be committed to Git.
