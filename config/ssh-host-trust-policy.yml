@@ -1,0 +1,32 @@
+---
+# AKWI v0.3.0 — offline public host-key fingerprint comparisons only.
+schema_version: 1
+policy_id: akwi-ssh-host-trust
+mode: offline_fingerprint_only
+remote_access_authorized: false
+execution_authorized: false
+network_probes_authorized: false
+configuration_changes_authorized: false
+known_hosts_changes_authorized: false
+
+requirements:
+  explicit_node_selection: true
+  registered_enabled_node: true
+  ownership_declaration: true
+  independently_obtained_fingerprint_declaration: true
+  exact_node_and_policy_binding: true
+  explicit_apply: true
+  revoke_before_rotation: true
+
+algorithm: ssh-ed25519
+fingerprint_format: SHA256
+limits:
+  max_records: 64
+  max_record_age_days: 180
+  max_public_key_bytes: 4096
+
+# Inputs (private, manually provided): ~/.config/akwi/host-trust-inputs/
+# Files: NODE_ID.pub and NODE_ID.fingerprint (600; directory 700).
+# Compare against a fingerprint obtained independently from the owned host.
+# A matching fingerprint is not proof of possession or remote authorization.
+# No real fingerprints, endpoints, or trust records belong in Git.
