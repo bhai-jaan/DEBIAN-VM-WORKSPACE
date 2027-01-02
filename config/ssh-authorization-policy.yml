@@ -1,0 +1,29 @@
+---
+# AKWI v0.3.0 — local operator approval intents, never SSH access grants.
+schema_version: 1
+policy_id: akwi-ssh-authorization
+mode: local_intent_only
+execution_authorized: false
+remote_access_authorized: false
+network_probes_authorized: false
+configuration_changes_authorized: false
+
+requirements:
+  explicit_node_selection: true
+  registered_enabled_node: true
+  ownership_declaration: true
+  explicit_apply: true
+  current_verified_report_chain: true
+  exact_registry_and_policy_binding: true
+  expiration_required: true
+
+operation_id: verify-session
+limits:
+  default_intent_minutes: 15
+  max_intent_minutes: 30
+  max_report_age_minutes: 1440
+  max_records: 64
+
+# Only private, expiring approval intents are stored.
+# Actual ownership, endpoint identity and authentication remain unverified.
+# No intent authorizes transport. Never commit the private ledger to Git.
